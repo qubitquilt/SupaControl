@@ -27,6 +27,7 @@ import (
 	storagev1 "k8s.io/api/storage/v1"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
+	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
 	"github.com/qubitquilt/supacontrol/server/api"
 	supacontrolv1alpha1 "github.com/qubitquilt/supacontrol/server/api/v1alpha1"
@@ -116,6 +117,7 @@ func run() error {
 		// LeaderElection for HA deployments (configured via LEADER_ELECTION_ENABLED env var)
 		LeaderElection:   cfg.LeaderElectionEnabled,
 		LeaderElectionID: "supacontrol-leader-election",
+		Metrics:          metricsserver.Options{BindAddress: cfg.MetricsAddr},
 	})
 	if err != nil {
 		return fmt.Errorf("failed to create controller manager: %w", err)

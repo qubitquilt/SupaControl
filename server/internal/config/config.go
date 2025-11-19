@@ -12,8 +12,9 @@ import (
 // Config holds all application configuration
 type Config struct {
 	// Server configuration
-	ServerPort string
-	ServerHost string
+	ServerPort  string
+	ServerHost  string
+	MetricsAddr string
 
 	// Database configuration
 	DBHost     string
@@ -46,8 +47,9 @@ func Load() (*Config, error) {
 	}
 
 	cfg := &Config{
-		ServerPort: getEnv("SERVER_PORT", "8091"),
-		ServerHost: getEnv("SERVER_HOST", "0.0.0.0"),
+		ServerPort:  getEnv("SERVER_PORT", "8091"),
+		ServerHost:  getEnv("SERVER_HOST", "0.0.0.0"),
+		MetricsAddr: getEnv("METRICS_ADDR", ":8092"),
 
 		DBHost:     getEnv("DB_HOST", "localhost"),
 		DBPort:     getEnv("DB_PORT", "5432"),

@@ -4,6 +4,7 @@ package controllers
 import (
 	"context"
 	"fmt"
+	"os"
 
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -35,10 +36,21 @@ const (
 
 	// ServiceAccountName is the name of the ServiceAccount used by Jobs
 	ServiceAccountName = "supacontrol-provisioner"
-
-	// ControllerNamespace is the namespace where the controller runs
-	ControllerNamespace = "supacontrol-system"
 )
+
+// ControllerNamespace is the namespace where the controller runs
+var ControllerNamespace = getControllerNamespace()
+
+// getControllerNamespace returns the controller namespace from environment variables or default
+func getControllerNamespace() string {
+	if ns := os.Getenv("CONTROLLER_NAMESPACE"); ns != "" {
+		return ns
+	}
+	if ns := os.Getenv("NAMESPACE"); ns != "" {
+		return ns
+	}
+	return "supacontrol-system"
+}
 
 // createProvisioningJob creates a Kubernetes Job for provisioning a Supabase instance
 func (r *SupabaseInstanceReconciler) createProvisioningJob(ctx context.Context, instance *supacontrolv1alpha1.SupabaseInstance) (*batchv1.Job, error) {
@@ -46,6 +58,8 @@ func (r *SupabaseInstanceReconciler) createProvisioningJob(ctx context.Context, 
 
 	jobName := fmt.Sprintf("supacontrol-provision-%s", instance.Spec.ProjectName)
 	namespace := fmt.Sprintf("supa-%s", instance.Spec.ProjectName)
+
+	logger.Info("Creating provisioning job", "jobName", jobName, "controllerNamespace", ControllerNamespace, "serviceAccount", ServiceAccountName)
 
 	// Check if job already exists
 	existingJob := &batchv1.Job{}
@@ -102,6 +116,7 @@ echo "========================================"
 echo "SupaControl Provisioning Job"
 echo "Instance: $INSTANCE_NAME"
 echo "Namespace: $NAMESPACE"
+echo "Controller Namespace: $CONTROLLER_NAMESPACE"
 echo "========================================"
 
 # Step 1: Create namespace
@@ -171,6 +186,10 @@ echo "========================================"
 								{
 									Name:  "NAMESPACE",
 									Value: namespace,
+								},
+								{
+									Name:  "CONTROLLER_NAMESPACE",
+									Value: ControllerNamespace,
 								},
 								{
 									Name:  "CHART_REPO",
@@ -340,9 +359,11 @@ echo "========================================"
 
 // getJobStatus retrieves the status of a Job
 func (r *SupabaseInstanceReconciler) getJobStatus(ctx context.Context, jobName string) (*batchv1.Job, error) {
+	logger := ctrl.LoggerFrom(ctx)
 	job := &batchv1.Job{}
 	err := r.Get(ctx, client.ObjectKey{Namespace: ControllerNamespace, Name: jobName}, job)
 	if err != nil {
+		logger.Error(err, "Failed to get job status", "jobName", jobName, "namespace", ControllerNamespace)
 		return nil, err
 	}
 	return job, nil
