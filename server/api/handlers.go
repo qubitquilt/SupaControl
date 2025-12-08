@@ -288,6 +288,10 @@ func (h *Handler) DeleteAPIKey(c echo.Context) error {
 
 // CreateInstance creates a new Supabase instance
 func (h *Handler) CreateInstance(c echo.Context) error {
+	if h.crClient == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "Kubernetes connection not available")
+	}
+
 	var req apitypes.CreateInstanceRequest
 	if err := c.Bind(&req); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
@@ -339,6 +343,10 @@ func (h *Handler) CreateInstance(c echo.Context) error {
 
 // ListInstances lists all Supabase instances
 func (h *Handler) ListInstances(c echo.Context) error {
+	if h.crClient == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "Kubernetes connection not available")
+	}
+
 	ctx := c.Request().Context()
 
 	crList, err := h.crClient.ListSupabaseInstances(ctx)
@@ -361,6 +369,10 @@ func (h *Handler) ListInstances(c echo.Context) error {
 
 // GetInstance gets a single Supabase instance
 func (h *Handler) GetInstance(c echo.Context) error {
+	if h.crClient == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "Kubernetes connection not available")
+	}
+
 	name := c.Param("name")
 	ctx := c.Request().Context()
 
@@ -380,6 +392,10 @@ func (h *Handler) GetInstance(c echo.Context) error {
 
 // DeleteInstance deletes a Supabase instance
 func (h *Handler) DeleteInstance(c echo.Context) error {
+	if h.crClient == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "Kubernetes connection not available")
+	}
+
 	name := c.Param("name")
 	ctx := c.Request().Context()
 
@@ -406,6 +422,10 @@ func (h *Handler) DeleteInstance(c echo.Context) error {
 
 // StartInstance starts a stopped instance by setting Paused=false
 func (h *Handler) StartInstance(c echo.Context) error {
+	if h.crClient == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "Kubernetes connection not available")
+	}
+
 	name := c.Param("name")
 	ctx := c.Request().Context()
 
@@ -439,6 +459,10 @@ func (h *Handler) StartInstance(c echo.Context) error {
 
 // StopInstance stops a running instance by setting Paused=true
 func (h *Handler) StopInstance(c echo.Context) error {
+	if h.crClient == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "Kubernetes connection not available")
+	}
+
 	name := c.Param("name")
 	ctx := c.Request().Context()
 
@@ -472,6 +496,10 @@ func (h *Handler) StopInstance(c echo.Context) error {
 
 // RestartInstance restarts an instance by deleting its pods
 func (h *Handler) RestartInstance(c echo.Context) error {
+	if h.k8sClient == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "Kubernetes connection not available")
+	}
+
 	name := c.Param("name")
 	ctx := c.Request().Context()
 
@@ -526,6 +554,10 @@ func (h *Handler) RestartInstance(c echo.Context) error {
 
 // GetLogs retrieves logs from instance pods using concurrent fetching for better performance
 func (h *Handler) GetLogs(c echo.Context) error {
+	if h.k8sClient == nil {
+		return echo.NewHTTPError(http.StatusServiceUnavailable, "Kubernetes connection not available")
+	}
+
 	name := c.Param("name")
 	ctx := c.Request().Context()
 

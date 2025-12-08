@@ -41,14 +41,48 @@ const (
 // ControllerNamespace is the namespace where the controller runs
 var ControllerNamespace = getControllerNamespace()
 
+// ControllerNamespaceOverride allows overriding the controller namespace for testing
+var ControllerNamespaceOverride string
+
 // getControllerNamespace returns the controller namespace from environment variables or default
 func getControllerNamespace() string {
+	// Check for override first (for testing)
+	if ControllerNamespaceOverride != "" {
+		return ControllerNamespaceOverride
+	}
+
+	// Check standard environment variables
 	if ns := os.Getenv("CONTROLLER_NAMESPACE"); ns != "" {
 		return ns
 	}
 	if ns := os.Getenv("NAMESPACE"); ns != "" {
 		return ns
 	}
+
+	// Check Kubernetes service account namespace (downward API)
+	if ns := os.Getenv("KUBERNETES_SERVICE_ACCOUNT_NAMESPACE"); ns != "" {
+		return ns
+	}
+
+	// Check pod namespace from downward API
+	if ns := os.Getenv("POD_NAMESPACE"); ns != "" {
+		return ns
+	}
+
+	// Check if we're running in a Kubernetes pod by looking for service account token
+	if _, err := os.Stat("/var/run/secrets/kubernetes.io/serviceaccount/namespace"); err == nil {
+		// Try to read the namespace from the downward API file
+		namespaceBytes, readErr := os.ReadFile("/var/run/secrets/kubernetes.io/serviceaccount/namespace")
+		if readErr == nil {
+			namespace := string(namespaceBytes)
+			if namespace != "" {
+				return namespace
+			}
+		}
+	}
+
+	// Fallback to current namespace detection via Kubernetes API
+	// This is a last resort and may not work if the controller doesn't have proper RBAC
 	return "supacontrol-system"
 }
 
@@ -110,22 +144,39 @@ func (r *SupabaseInstanceReconciler) createProvisioningJob(ctx context.Context, 
 							Image:   ProvisionerImage,
 							Command: []string{"/bin/sh", "-c"},
 							Args: []string{`
-set -euo pipefail
+					set -euo pipefail
 
-echo "========================================"
-echo "SupaControl Provisioning Job"
-echo "Instance: $INSTANCE_NAME"
-echo "Namespace: $NAMESPACE"
-echo "Controller Namespace: $CONTROLLER_NAMESPACE"
-echo "========================================"
+					# Install kubectl if not present
+					if ! command -v kubectl &> /dev/null; then
+							echo "Installing kubectl..."
+							apk add --no-cache curl
+							curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+							chmod +x kubectl
+							mv kubectl /usr/local/bin/
+							echo "kubectl installed: $(kubectl version --client --short 2>/dev/null || echo 'installed')"
+					fi
 
-# Step 1: Create namespace
-echo "[1/5] Creating namespace: $NAMESPACE"
-kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -f -
-kubectl label namespace "$NAMESPACE" \
-  app.kubernetes.io/managed-by=supacontrol \
-  supacontrol.io/instance="$INSTANCE_NAME" \
-  --overwrite
+					# Install openssl if not present
+					if ! command -v openssl &> /dev/null; then
+							echo "Installing openssl..."
+							apk add --no-cache openssl
+							echo "openssl installed: $(openssl version 2>/dev/null || echo 'installed')"
+					fi
+
+					echo "========================================"
+					echo "SupaControl Provisioning Job"
+					echo "Instance: $INSTANCE_NAME"
+					echo "Namespace: $NAMESPACE"
+					echo "Controller Namespace: $CONTROLLER_NAMESPACE"
+					echo "========================================"
+
+					# Step 1: Create namespace
+					echo "[1/5] Creating namespace: $NAMESPACE"
+					kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -f -
+					kubectl label namespace "$NAMESPACE" \
+							app.kubernetes.io/managed-by=supacontrol \
+							supacontrol.io/instance="$INSTANCE_NAME" \
+							--overwrite
 
 # Step 2: Generate and create secrets
 echo "[2/5] Generating secrets"
@@ -152,16 +203,15 @@ EOF
 
 echo "[2/5] Secrets created successfully"
 
-# Step 3: Add Helm repository
-echo "[3/5] Adding Helm repository: $CHART_REPO"
-helm repo add supabase-community "$CHART_REPO" || true
-helm repo update
+# Step 3: Clone repository and install Helm chart directly
+echo "[3/5] Cloning supabase-kubernetes repository"
+apk add --no-cache git
+git clone --depth 1 https://github.com/supabase-community/supabase-kubernetes.git /tmp/supabase-chart
+cd /tmp/supabase-chart/charts/supabase
 
-# Step 4: Install Helm chart
-echo "[4/5] Installing Helm chart: $CHART_NAME (version: $CHART_VERSION)"
-helm install "$INSTANCE_NAME" supabase-community/"$CHART_NAME" \
+echo "[3/5] Installing Helm chart: $CHART_NAME"
+helm install "$INSTANCE_NAME" . \
   --namespace "$NAMESPACE" \
-  --version "$CHART_VERSION" \
   --set postgresql.auth.postgresPassword="$POSTGRES_PASSWORD" \
   --set jwt.secret="$JWT_SECRET" \
   --set jwt.anonKey="$ANON_KEY" \
@@ -291,22 +341,32 @@ func (r *SupabaseInstanceReconciler) createCleanupJob(ctx context.Context, insta
 							Image:   ProvisionerImage,
 							Command: []string{"/bin/sh", "-c"},
 							Args: []string{`
-set -euo pipefail
+					set -euo pipefail
 
-echo "========================================"
-echo "SupaControl Cleanup Job"
-echo "Instance: $INSTANCE_NAME"
-echo "Namespace: $NAMESPACE"
-echo "========================================"
+					# Install kubectl if not present
+					if ! command -v kubectl &> /dev/null; then
+							echo "Installing kubectl..."
+							apk add --no-cache curl
+							curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+							chmod +x kubectl
+							mv kubectl /usr/local/bin/
+							echo "kubectl installed: $(kubectl version --client --short 2>/dev/null || echo 'installed')"
+					fi
 
-# Step 1: Uninstall Helm release (if it exists)
-echo "[1/3] Uninstalling Helm release: $RELEASE_NAME"
-if helm list -n "$NAMESPACE" | grep -q "$RELEASE_NAME"; then
-  helm uninstall "$RELEASE_NAME" --namespace "$NAMESPACE" --wait --timeout 5m || true
-  echo "[1/3] Helm release uninstalled"
-else
-  echo "[1/3] Helm release not found, skipping"
-fi
+					echo "========================================"
+					echo "SupaControl Cleanup Job"
+					echo "Instance: $INSTANCE_NAME"
+					echo "Namespace: $NAMESPACE"
+					echo "========================================"
+
+					# Step 1: Uninstall Helm release (if it exists)
+					echo "[1/3] Uninstalling Helm release: $RELEASE_NAME"
+					if helm list -n "$NAMESPACE" | grep -q "$RELEASE_NAME"; then
+							helm uninstall "$RELEASE_NAME" --namespace "$NAMESPACE" --wait --timeout 5m || true
+							echo "[1/3] Helm release uninstalled"
+					else
+							echo "[1/3] Helm release not found, skipping"
+					fi
 
 # Step 2: Delete namespace
 echo "[2/3] Deleting namespace: $NAMESPACE"
@@ -398,4 +458,65 @@ func getJobConditionMessage(job *batchv1.Job) string {
 		}
 	}
 	return ""
+}
+
+// TestGetControllerNamespace tests the namespace detection logic
+func TestGetControllerNamespace() {
+	// Test 1: Override should take precedence
+	ControllerNamespaceOverride = "test-override"
+	if getControllerNamespace() != "test-override" {
+		panic("Override test failed")
+	}
+	ControllerNamespaceOverride = ""
+
+	// Test 2: CONTROLLER_NAMESPACE env var
+	if err := os.Setenv("CONTROLLER_NAMESPACE", "test-controller"); err != nil {
+		panic(fmt.Sprintf("Failed to set CONTROLLER_NAMESPACE: %v", err))
+	}
+	if getControllerNamespace() != "test-controller" {
+		panic("CONTROLLER_NAMESPACE test failed")
+	}
+	if err := os.Unsetenv("CONTROLLER_NAMESPACE"); err != nil {
+		panic(fmt.Sprintf("Failed to unset CONTROLLER_NAMESPACE: %v", err))
+	}
+
+	// Test 3: NAMESPACE env var
+	if err := os.Setenv("NAMESPACE", "test-namespace"); err != nil {
+		panic(fmt.Sprintf("Failed to set NAMESPACE: %v", err))
+	}
+	if getControllerNamespace() != "test-namespace" {
+		panic("NAMESPACE test failed")
+	}
+	if err := os.Unsetenv("NAMESPACE"); err != nil {
+		panic(fmt.Sprintf("Failed to unset NAMESPACE: %v", err))
+	}
+
+	// Test 4: KUBERNETES_SERVICE_ACCOUNT_NAMESPACE env var
+	if err := os.Setenv("KUBERNETES_SERVICE_ACCOUNT_NAMESPACE", "test-service-account"); err != nil {
+		panic(fmt.Sprintf("Failed to set KUBERNETES_SERVICE_ACCOUNT_NAMESPACE: %v", err))
+	}
+	if getControllerNamespace() != "test-service-account" {
+		panic("KUBERNETES_SERVICE_ACCOUNT_NAMESPACE test failed")
+	}
+	if err := os.Unsetenv("KUBERNETES_SERVICE_ACCOUNT_NAMESPACE"); err != nil {
+		panic(fmt.Sprintf("Failed to unset KUBERNETES_SERVICE_ACCOUNT_NAMESPACE: %v", err))
+	}
+
+	// Test 5: POD_NAMESPACE env var
+	if err := os.Setenv("POD_NAMESPACE", "test-pod"); err != nil {
+		panic(fmt.Sprintf("Failed to set POD_NAMESPACE: %v", err))
+	}
+	if getControllerNamespace() != "test-pod" {
+		panic("POD_NAMESPACE test failed")
+	}
+	if err := os.Unsetenv("POD_NAMESPACE"); err != nil {
+		panic(fmt.Sprintf("Failed to unset POD_NAMESPACE: %v", err))
+	}
+
+	// Test 6: Fallback to default
+	if getControllerNamespace() != "supacontrol-system" {
+		panic("Default fallback test failed")
+	}
+
+	fmt.Println("All namespace detection tests passed!")
 }

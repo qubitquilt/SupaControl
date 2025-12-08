@@ -52,7 +52,7 @@ export function generateHelmValues(config: HelmConfig): string {
       primary: {
         persistence: {
           enabled: true,
-          size: '10Gi',
+          size: '5Gi',
         },
       },
     },

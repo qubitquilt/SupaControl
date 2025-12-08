@@ -13,6 +13,7 @@ import (
 	"github.com/qubitquilt/supacontrol/server/internal/db"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/kubernetes/fake"
+	"k8s.io/client-go/rest"
 )
 
 // mockDBClient is a mock implementation of DBClient for testing
@@ -145,6 +146,11 @@ func (m *mockK8sClient) GetClientset() kubernetes.Interface {
 		return m.clientset
 	}
 	return &fake.Clientset{}
+}
+
+func (m *mockK8sClient) GetConfig() *rest.Config {
+	// Return a fake config for testing
+	return &rest.Config{}
 }
 
 // newTestContext creates a test echo context with the given method, path, and body

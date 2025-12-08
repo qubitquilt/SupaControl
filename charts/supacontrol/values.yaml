@@ -31,8 +31,9 @@ podSecurityContext: {}
 securityContext: {}
 
 service:
-  type: ClusterIP
+  type: NodePort
   port: 8091
+  nodePort: 30091
 
 ingress:
   enabled: true
@@ -83,7 +84,7 @@ config:
     ingressDomain: "supabase.example.com"
 
   supabase:
-    chartRepo: "https://supabase-community.github.io/supabase-kubernetes"
+    chartRepo: "https://raw.githubusercontent.com/supabase-community/supabase-kubernetes/main/"
     chartName: "supabase"
     chartVersion: ""
 
@@ -107,4 +108,9 @@ postgresql:
   primary:
     persistence:
       enabled: true
-      size: 5Gi  # Reduced size for faster startup
+      size: 5Gi  # Match existing StatefulSet configuration
+
+# CRD Installation Configuration
+# Controls whether the SupabaseInstance CRD should be installed as part of the Helm chart
+crds:
+  install: true
