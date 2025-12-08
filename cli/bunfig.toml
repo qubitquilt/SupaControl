@@ -1,0 +1,13 @@
+[install]
+# Use Bun's default installation behavior
+
+[run]
+# Configure how Bun runs scripts
+env = [
+  "NO_COLOR=1",
+]
+
+# Configure module resolution
+[module]
+# Allow Bun to resolve modules more flexibly
+resolve_extensions = [".js", ".jsx", ".ts", ".tsx", ".json", ".node"]

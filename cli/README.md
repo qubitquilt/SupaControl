@@ -43,6 +43,20 @@ npm install
 npm start
 ```
 
+### Using Bun (Alternative)
+
+For better performance, you can use Bun instead of npm:
+
+```bash
+# Install dependencies with Bun
+bun install
+
+# Run the installer with Bun
+bun run start:bun
+```
+
+**Note:** Bun has native TypeScript support, so no additional configuration is needed.
+
 ### As Global Package
 
 ```bash
@@ -266,6 +280,34 @@ helm repo update
   openssl rand -base64 24 | tr -d "=+/" | cut -c1-32
   ```
 
+### Bun Module Resolution Issues
+
+**Problem**: "Cannot find module './cjs/index.cjs'" when using Bun
+
+**Solution**:
+1. Delete existing lock files and node_modules:
+   ```bash
+   rm -rf node_modules bun.lock package-lock.json
+   ```
+
+2. Reinstall dependencies with Bun:
+   ```bash
+   bun install
+   ```
+
+3. Use the Bun-specific start command:
+   ```bash
+   bun run start:bun
+   ```
+
+4. If issues persist, try clearing Bun's cache:
+   ```bash
+   bun pm cache rm
+   bun install
+   ```
+
+**Note:** Bun uses native TypeScript support, so ensure your `package.json` has `"type": "module"` set and all imports use proper file extensions.
+
 ### Dashboard Not Accessible
 
 **Problem**: Cannot access dashboard URL
@@ -314,11 +356,14 @@ helm repo update
 ### Local Development
 
 ```bash
-# Development mode (with hot reload)
+# Development mode with npm (with hot reload)
 npm run dev
+
+# Development mode with Bun (faster)
+bun run dev:bun
 ```
 
-This runs the installer in development mode for testing changes interactively.
+This runs the installer in development mode for testing changes interactively. Bun provides better performance for development.
 
 ### Building
 
