@@ -203,14 +203,14 @@ EOF
 
 echo "[2/5] Secrets created successfully"
 
-# Step 3: Clone repository and install Helm chart directly
-echo "[3/5] Cloning supabase-kubernetes repository"
-apk add --no-cache git
-git clone --depth 1 https://github.com/supabase-community/supabase-kubernetes.git /tmp/supabase-chart
-cd /tmp/supabase-chart/charts/supabase
+# Step 3: Add Helm repository and install chart
+echo "[3/5] Adding Supabase Helm repository"
+helm repo add supabase "$CHART_REPO"
+helm repo update
 
-echo "[3/5] Installing Helm chart: $CHART_NAME"
-helm install "$INSTANCE_NAME" . \
+echo "[3/5] Installing Helm chart: $CHART_NAME (version: $CHART_VERSION)"
+helm install "$INSTANCE_NAME" supabase/"$CHART_NAME" \
+  --version "$CHART_VERSION" \
   --namespace "$NAMESPACE" \
   --set postgresql.auth.postgresPassword="$POSTGRES_PASSWORD" \
   --set jwt.secret="$JWT_SECRET" \

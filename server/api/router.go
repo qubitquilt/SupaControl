@@ -32,15 +32,16 @@ func SetupRouter(e *echo.Echo, handler *Handler, authService *auth.Service, dbCl
 	api.GET("/auth/api-keys", handler.ListAPIKeys)
 	api.DELETE("/auth/api-keys/:id", handler.DeleteAPIKey)
 
-	// Instance endpoints
-	api.POST("/instances", handler.CreateInstance)
-	api.GET("/instances", handler.ListInstances)
-	api.GET("/instances/:name", handler.GetInstance)
-	api.DELETE("/instances/:name", handler.DeleteInstance)
+	// Instance endpoints (require Kubernetes access)
+	instanceGroup := api.Group("/instances", handler.K8sRequired)
+	instanceGroup.POST("", handler.CreateInstance)
+	instanceGroup.GET("", handler.ListInstances)
+	instanceGroup.GET("/:name", handler.GetInstance)
+	instanceGroup.DELETE("/:name", handler.DeleteInstance)
 
 	// Instance lifecycle endpoints
-	api.POST("/instances/:name/start", handler.StartInstance)
-	api.POST("/instances/:name/stop", handler.StopInstance)
-	api.POST("/instances/:name/restart", handler.RestartInstance)
-	api.GET("/instances/:name/logs", handler.GetLogs)
+	instanceGroup.POST("/:name/start", handler.StartInstance)
+	instanceGroup.POST("/:name/stop", handler.StopInstance)
+	instanceGroup.POST("/:name/restart", handler.RestartInstance)
+	instanceGroup.GET("/:name/logs", handler.GetLogs)
 }

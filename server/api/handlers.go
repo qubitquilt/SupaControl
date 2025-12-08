@@ -110,36 +110,28 @@ func (h *Handler) Login(c echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
 	}
 
-	// DEBUG: Log received credentials
-	log.Printf("DEBUG Login: Received username='%s', password length=%d", req.Username, len(req.Password))
 
 	// Get user
 	user, err := h.dbClient.GetUserByUsername(req.Username)
 	if err != nil {
-		log.Printf("DEBUG Login: Database error getting user '%s': %v", req.Username, err)
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to authenticate")
 	}
 
 	if user == nil {
-		log.Printf("DEBUG Login: User '%s' not found in database", req.Username)
 		return echo.NewHTTPError(http.StatusUnauthorized, "invalid credentials")
 	}
 
-	log.Printf("DEBUG Login: User '%s' found, ID=%d, Role=%s", user.Username, user.ID, user.Role)
 
 	// Verify password
 	valid, err := h.authService.VerifyPassword(req.Password, user.PasswordHash)
 	if err != nil {
-		log.Printf("DEBUG Login: Password verification error for user '%s': %v", req.Username, err)
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to verify password")
 	}
 
 	if !valid {
-		log.Printf("DEBUG Login: Password verification failed for user '%s'", req.Username)
 		return echo.NewHTTPError(http.StatusUnauthorized, "invalid credentials")
 	}
 
-	log.Printf("DEBUG Login: Password verified successfully for user '%s'", req.Username)
 
 	// Generate JWT
 	token, err := h.authService.GenerateJWT(user.ID, user.Username, user.Role, 24*time.Hour)
@@ -148,7 +140,6 @@ func (h *Handler) Login(c echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError, "failed to generate token")
 	}
 
-	log.Printf("DEBUG Login: Login successful for user '%s'", req.Username)
 
 	return c.JSON(http.StatusOK, apitypes.LoginResponse{
 		Token: token,
@@ -288,10 +279,6 @@ func (h *Handler) DeleteAPIKey(c echo.Context) error {
 
 // CreateInstance creates a new Supabase instance
 func (h *Handler) CreateInstance(c echo.Context) error {
-	if h.crClient == nil {
-		return echo.NewHTTPError(http.StatusServiceUnavailable, "Kubernetes connection not available")
-	}
-
 	var req apitypes.CreateInstanceRequest
 	if err := c.Bind(&req); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
@@ -343,10 +330,6 @@ func (h *Handler) CreateInstance(c echo.Context) error {
 
 // ListInstances lists all Supabase instances
 func (h *Handler) ListInstances(c echo.Context) error {
-	if h.crClient == nil {
-		return echo.NewHTTPError(http.StatusServiceUnavailable, "Kubernetes connection not available")
-	}
-
 	ctx := c.Request().Context()
 
 	crList, err := h.crClient.ListSupabaseInstances(ctx)
@@ -369,10 +352,6 @@ func (h *Handler) ListInstances(c echo.Context) error {
 
 // GetInstance gets a single Supabase instance
 func (h *Handler) GetInstance(c echo.Context) error {
-	if h.crClient == nil {
-		return echo.NewHTTPError(http.StatusServiceUnavailable, "Kubernetes connection not available")
-	}
-
 	name := c.Param("name")
 	ctx := c.Request().Context()
 
@@ -392,10 +371,6 @@ func (h *Handler) GetInstance(c echo.Context) error {
 
 // DeleteInstance deletes a Supabase instance
 func (h *Handler) DeleteInstance(c echo.Context) error {
-	if h.crClient == nil {
-		return echo.NewHTTPError(http.StatusServiceUnavailable, "Kubernetes connection not available")
-	}
-
 	name := c.Param("name")
 	ctx := c.Request().Context()
 
@@ -422,10 +397,6 @@ func (h *Handler) DeleteInstance(c echo.Context) error {
 
 // StartInstance starts a stopped instance by setting Paused=false
 func (h *Handler) StartInstance(c echo.Context) error {
-	if h.crClient == nil {
-		return echo.NewHTTPError(http.StatusServiceUnavailable, "Kubernetes connection not available")
-	}
-
 	name := c.Param("name")
 	ctx := c.Request().Context()
 
@@ -459,10 +430,6 @@ func (h *Handler) StartInstance(c echo.Context) error {
 
 // StopInstance stops a running instance by setting Paused=true
 func (h *Handler) StopInstance(c echo.Context) error {
-	if h.crClient == nil {
-		return echo.NewHTTPError(http.StatusServiceUnavailable, "Kubernetes connection not available")
-	}
-
 	name := c.Param("name")
 	ctx := c.Request().Context()
 
@@ -496,10 +463,6 @@ func (h *Handler) StopInstance(c echo.Context) error {
 
 // RestartInstance restarts an instance by deleting its pods
 func (h *Handler) RestartInstance(c echo.Context) error {
-	if h.k8sClient == nil {
-		return echo.NewHTTPError(http.StatusServiceUnavailable, "Kubernetes connection not available")
-	}
-
 	name := c.Param("name")
 	ctx := c.Request().Context()
 

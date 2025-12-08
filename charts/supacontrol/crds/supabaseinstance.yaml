@@ -1,39 +1,9 @@
-{{- if .Values.crds.install -}}
-{{- $crdName := "supabaseinstances.supacontrol.qubitquilt.com" -}}
-{{- $crdExists := false -}}
-
-{{- /* Check if CRD already exists using Helm lookup function */ -}}
-{{- if .Capabilities.APIVersions.Has "apiextensions.k8s.io/v1" -}}
-  {{- $existingCrd := lookup "apiextensions.k8s.io/v1" "CustomResourceDefinition" "" $crdName -}}
-  {{- if $existingCrd -}}
-    {{- $crdExists = true -}}
-    {{- /* Create a ConfigMap to indicate CRD is already installed */ -}}
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: {{ include "supacontrol.fullname" . }}-crd-status
-  labels:
-    {{- include "supacontrol.labels" . | nindent 4 }}
-  annotations:
-    "helm.sh/hook": pre-install,pre-upgrade
-    "helm.sh/hook-weight": "-5"
-data:
-  status: "existing"
-  message: "CRD {{ $crdName }} already exists, skipping installation"
-  {{- end -}}
-{{- end -}}
-
-{{- /* Only create CRD if it doesn't exist */ -}}
-{{- if not $crdExists -}}
 apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
-  name: {{ $crdName }}
+  name: supabaseinstances.supacontrol.qubitquilt.com
   annotations:
     controller-gen.kubebuilder.io/version: v0.16.3
-    "helm.sh/hook": pre-install,pre-upgrade
-    "helm.sh/hook-weight": "-5"
-    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
 spec:
   group: supacontrol.qubitquilt.com
   names:
@@ -189,20 +159,3 @@ spec:
     - name: Age
       type: date
       jsonPath: .metadata.creationTimestamp
----
-{{- /* Always create a status ConfigMap for tracking */ -}}
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: {{ include "supacontrol.fullname" . }}-crd-installed
-  labels:
-    {{- include "supacontrol.labels" . | nindent 4 }}
-  annotations:
-    "helm.sh/hook": pre-install,pre-upgrade
-    "helm.sh/hook-weight": "-5"
-data:
-  crd-name: {{ $crdName }}
-  crd-status: {{ if $crdExists }}existing{{ else }}installed{{ end }}
-  timestamp: {{ now | quote }}
-{{- end }}
-{{- end }}

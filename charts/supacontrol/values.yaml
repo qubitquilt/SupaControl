@@ -33,7 +33,6 @@ securityContext: {}
 service:
   type: NodePort
   port: 8091
-  nodePort: 30091
 
 ingress:
   enabled: true
@@ -84,9 +83,9 @@ config:
     ingressDomain: "supabase.example.com"
 
   supabase:
-    chartRepo: "https://raw.githubusercontent.com/supabase-community/supabase-kubernetes/main/"
+    chartRepo: "https://supabase.github.io/helm-charts"
     chartName: "supabase"
-    chartVersion: ""
+    chartVersion: "0.1.0"
 
 # PostgreSQL subchart configuration
 postgresql:
